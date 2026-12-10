@@ -9,7 +9,9 @@ import io.github.org4j.attestation.TestAttestations.Android;
 import io.github.org4j.attestation.TestAttestations.Attested;
 import io.github.org4j.attestation.config.AttestationAutoConfiguration;
 import io.github.org4j.attestation.enums.AttestationExceptionStatus;
+import io.github.org4j.attestation.enums.Platform;
 import io.github.org4j.attestation.service.KeyAttestation;
+import io.github.org4j.attestation.service.KeyAttestations;
 import io.github.org4j.attestation.service.impl.AndroidKeyAttestation;
 import io.github.org4j.attestation.service.impl.AppleAppAttestation;
 import io.github.org4j.error.exception.GeneralException;
@@ -144,6 +146,18 @@ class KeyAttestationTest {
   }
 
   @Test
+  void eachPlatformFindsItsOwnVerifier() {
+    app.run(
+        context -> {
+          KeyAttestations attestations = context.getBean(KeyAttestations.class);
+          assertThat(attestations.find(Platform.ANDROID))
+              .containsSame(context.getBean(AndroidKeyAttestation.class));
+          assertThat(attestations.find(Platform.IOS))
+              .containsSame(context.getBean(AppleAppAttestation.class));
+        });
+  }
+
+  @Test
   void aPlatformWithoutItsSettingsHasNoVerifier() {
     new ApplicationContextRunner()
         .withConfiguration(AutoConfigurations.of(AttestationAutoConfiguration.class))
@@ -151,6 +165,7 @@ class KeyAttestationTest {
             context -> {
               assertThat(context).doesNotHaveBean(AndroidKeyAttestation.class);
               assertThat(context).doesNotHaveBean(AppleAppAttestation.class);
+              assertThat(context.getBean(KeyAttestations.class).find(Platform.ANDROID)).isEmpty();
             });
   }
 

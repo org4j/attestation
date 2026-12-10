@@ -12,6 +12,7 @@ import com.webauthn4j.util.exception.WebAuthnException;
 import com.webauthn4j.verifier.exception.BadAaguidException;
 import io.github.org4j.attestation.constant.AttestationConstants;
 import io.github.org4j.attestation.enums.AttestationExceptionStatus;
+import io.github.org4j.attestation.enums.Platform;
 import io.github.org4j.attestation.service.KeyAttestation;
 import io.github.org4j.error.exception.GeneralException;
 import java.nio.charset.StandardCharsets;
@@ -46,6 +47,11 @@ public class AppleAppAttestation implements KeyAttestation {
     this.appId = appId;
     this.minOsVersion = minOsVersion;
     this.maxAge = maxAge;
+  }
+
+  @Override
+  public Platform platform() {
+    return Platform.IOS;
   }
 
   // App Attest binds the key through the client data hash, so the key itself isn't compared.

@@ -2,6 +2,7 @@ package io.github.org4j.attestation.service.impl;
 
 import io.github.org4j.attestation.constant.AttestationConstants;
 import io.github.org4j.attestation.enums.AttestationExceptionStatus;
+import io.github.org4j.attestation.enums.Platform;
 import io.github.org4j.attestation.property.AttestationProperties;
 import io.github.org4j.attestation.service.KeyAttestation;
 import io.github.org4j.error.exception.GeneralException;
@@ -55,6 +56,11 @@ public class AndroidKeyAttestation implements KeyAttestation {
     this.revoked = revoked;
     this.settings = settings;
     this.maxAge = maxAge;
+  }
+
+  @Override
+  public Platform platform() {
+    return Platform.ANDROID;
   }
 
   @Override
