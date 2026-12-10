@@ -1,0 +1,18 @@
+# Errors attestation returns: HTTP status, title and message in English, Russian and Uzbek.
+org4j:
+  error:
+    codes:
+      ATTESTATION_REFUSED:
+        http-code: 401
+        title: attestation-refused
+        is-loggable: false
+        message-en: "This device could not be verified."
+        message-ru: "Не удалось проверить это устройство."
+        message-uz: "Bu qurilmani tekşirib bölmadi."
+      ATTESTATION_UNAVAILABLE:
+        http-code: 503
+        title: attestation-unavailable
+        is-loggable: false
+        message-en: "The device check is not available now. Try again later."
+        message-ru: "Проверка устройства сейчас недоступна. Повторите попытку позже."
+        message-uz: "Qurilmani tekşiriş hozir mavjud emas. Keyinroq qayta urinib köring."

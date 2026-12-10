@@ -1,0 +1,24 @@
+// A phone's key attestation for any module: Android key attestation and Apple App Attest.
+plugins {
+    alias(libs.plugins.conventions.library)
+    id 'java-test-fixtures' // TestAttestations: attestations an app's own tests can send
+}
+
+dependencies {
+    api platform(libs.spring.boot.bom)
+    runtimeOnly libs.config // loads the files in META-INF/spring/…LibraryDefaults.imports
+    api libs.error // a refusal is a GeneralException with this library's codes
+    implementation libs.spring.web // Google's revocation list
+    implementation libs.jackson3.databind
+    implementation libs.spring.boot.autoconfigure
+    implementation libs.starter.validation // the properties are checked at startup
+    implementation libs.webauthn4j.appattest
+    implementation libs.bcprov
+
+    testFixturesImplementation platform(libs.spring.boot.bom)
+    testFixturesImplementation libs.webauthn4j.appattest
+    testFixturesImplementation libs.bcprov
+
+    testImplementation testFixtures(libs.error)
+    testImplementation testFixtures(project)
+}

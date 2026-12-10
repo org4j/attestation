@@ -1,0 +1,21 @@
+# check on every push and pull request; a tag vX.Y.Z on 1.x releases: org4j's shared workflow
+# for its libraries.
+name: library
+
+on:
+  push:
+    branches: ["*.x"]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: write # the GitHub release
+  packages: write # the release package
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+jobs:
+  library:
+    uses: org4j/gradle/.github/workflows/library.yml@1.x

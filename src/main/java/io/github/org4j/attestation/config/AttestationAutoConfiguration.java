@@ -1,0 +1,105 @@
+package io.github.org4j.attestation.config;
+
+import com.webauthn4j.anchor.TrustAnchorRepository;
+import com.webauthn4j.appattest.DeviceCheckManager;
+import com.webauthn4j.data.attestation.authenticator.AAGUID;
+import com.webauthn4j.verifier.attestation.trustworthiness.certpath.DefaultCertPathTrustworthinessVerifier;
+import io.github.org4j.attestation.client.GoogleAttestationClient;
+import io.github.org4j.attestation.constant.AttestationConstants;
+import io.github.org4j.attestation.property.AttestationProperties;
+import io.github.org4j.attestation.service.impl.AndroidKeyAttestation;
+import io.github.org4j.attestation.service.impl.AppleAppAttestation;
+import java.security.cert.TrustAnchor;
+import java.util.HexFormat;
+import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.boot.autoconfigure.AutoConfiguration;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.ssl.pem.PemContent;
+import org.springframework.context.annotation.Bean;
+import org.springframework.web.client.RestClient;
+
+/**
+ * {@link AndroidKeyAttestation} once {@code org4j.attestation.android.package-name} is set, and
+ * {@link AppleAppAttestation} once {@code org4j.attestation.apple.app-id} is.
+ */
+@AutoConfiguration
+@EnableConfigurationProperties(AttestationProperties.class)
+public class AttestationAutoConfiguration {
+
+  @Bean
+  @ConditionalOnMissingBean
+  @ConditionalOnProperty(prefix = AttestationConstants.ANDROID_PREFIX, name = "package-name")
+  GoogleAttestationClient googleAttestationClient(
+      AttestationProperties properties, ObjectProvider<RestClient.Builder> builders) {
+    return new GoogleAttestationClient(
+        builders
+            .getIfAvailable(RestClient::builder)
+            .baseUrl(android(properties).revocationUrl())
+            .build());
+  }
+
+  @Bean
+  @ConditionalOnMissingBean
+  @ConditionalOnProperty(prefix = AttestationConstants.ANDROID_PREFIX, name = "package-name")
+  AndroidKeyAttestation androidKeyAttestation(
+      AttestationProperties properties, GoogleAttestationClient google) {
+    AttestationProperties.Android android = android(properties);
+    return new AndroidKeyAttestation(
+        anchors(android.roots()),
+        android.signers().stream()
+            .map(fingerprint -> HexFormat.of().parseHex(fingerprint.replace(":", "")))
+            .map(HexFormat.of()::formatHex)
+            .collect(Collectors.toUnmodifiableSet()),
+        google::findRevokedSerials,
+        android,
+        properties.maxAge());
+  }
+
+  @Bean
+  @ConditionalOnMissingBean
+  @ConditionalOnProperty(prefix = AttestationConstants.APPLE_PREFIX, name = "app-id")
+  AppleAppAttestation appleAppAttestation(AttestationProperties properties) {
+    AttestationProperties.Apple apple = Objects.requireNonNull(properties.apple());
+    Set<TrustAnchor> roots = anchors(apple.root());
+    return new AppleAppAttestation(
+        manager(roots, true),
+        apple.development() ? manager(roots, false) : null,
+        apple.appId(),
+        apple.minOsVersion(),
+        properties.maxAge());
+  }
+
+  private static AttestationProperties.Android android(AttestationProperties properties) {
+    return Objects.requireNonNull(properties.android());
+  }
+
+  private static DeviceCheckManager manager(Set<TrustAnchor> roots, boolean production) {
+    DeviceCheckManager manager =
+        new DeviceCheckManager(
+            new DefaultCertPathTrustworthinessVerifier(
+                new TrustAnchorRepository() {
+                  @Override
+                  public Set<TrustAnchor> find(AAGUID aaguid) {
+                    return roots;
+                  }
+
+                  @Override
+                  public Set<TrustAnchor> find(byte[] attestationCertificateKeyIdentifier) {
+                    return roots;
+                  }
+                }));
+    manager.getAttestationDataValidator().setProduction(production);
+    return manager;
+  }
+
+  private static Set<TrustAnchor> anchors(String pem) {
+    return PemContent.of(pem).getCertificates().stream()
+        .map(certificate -> new TrustAnchor(certificate, null))
+        .collect(Collectors.toUnmodifiableSet());
+  }
+}
