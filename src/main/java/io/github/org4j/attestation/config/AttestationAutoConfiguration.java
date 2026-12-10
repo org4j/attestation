@@ -7,6 +7,8 @@ import com.webauthn4j.verifier.attestation.trustworthiness.certpath.DefaultCertP
 import io.github.org4j.attestation.client.GoogleAttestationClient;
 import io.github.org4j.attestation.constant.AttestationConstants;
 import io.github.org4j.attestation.property.AttestationProperties;
+import io.github.org4j.attestation.service.KeyAttestation;
+import io.github.org4j.attestation.service.KeyAttestations;
 import io.github.org4j.attestation.service.impl.AndroidKeyAttestation;
 import io.github.org4j.attestation.service.impl.AppleAppAttestation;
 import java.security.cert.TrustAnchor;
@@ -25,7 +27,8 @@ import org.springframework.web.client.RestClient;
 
 /**
  * {@link AndroidKeyAttestation} once {@code org4j.attestation.android.package-name} is set, and
- * {@link AppleAppAttestation} once {@code org4j.attestation.apple.app-id} is.
+ * {@link AppleAppAttestation} once {@code org4j.attestation.apple.app-id} is, and {@link
+ * KeyAttestations} to find the one for a platform.
  */
 @AutoConfiguration
 @EnableConfigurationProperties(AttestationProperties.class)
@@ -72,6 +75,12 @@ public class AttestationAutoConfiguration {
         apple.appId(),
         apple.minOsVersion(),
         properties.maxAge());
+  }
+
+  @Bean
+  @ConditionalOnMissingBean
+  KeyAttestations keyAttestations(ObjectProvider<KeyAttestation> verifiers) {
+    return new KeyAttestations(verifiers.orderedStream().toList());
   }
 
   private static AttestationProperties.Android android(AttestationProperties properties) {

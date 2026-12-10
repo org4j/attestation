@@ -13,7 +13,9 @@ integrationTestImplementation testFixtures(libs.attestation)
 
 `KeyAttestation.verify(key, attestation, challenge)`, one bean per platform: `AndroidKeyAttestation`
 once `org4j.attestation.android.package-name` is set, `AppleAppAttestation` once
-`org4j.attestation.apple.app-id` is. A refusal is a `GeneralException`: `ATTESTATION_REFUSED`, or
+`org4j.attestation.apple.app-id` is. `KeyAttestations.find(platform)` gives the one for a
+`Platform` (`ANDROID`, `IOS`), or none when that platform isn't set; the app maps its own device
+types onto `Platform`. A refusal is a `GeneralException`: `ATTESTATION_REFUSED`, or
 `ATTESTATION_UNAVAILABLE` while Google's revocation list can't be had.
 
 | Platform | Accepted when |
