@@ -45,7 +45,7 @@ public class GooglePlayIntegrityClient {
     } catch (HttpClientErrorException.BadRequest e) {
       throw new GeneralException(AttestationExceptionStatus.ATTESTATION_REFUSED, e);
     } catch (RestClientException | UncheckedIOException e) {
-      log.error("Play Integrity's verdict was not had", e);
+      log.error("Play Integrity could not decode a token", e);
       throw new GeneralException(AttestationExceptionStatus.ATTESTATION_UNAVAILABLE, e);
     }
     if (verdict == null || verdict.tokenPayloadExternal() == null) {

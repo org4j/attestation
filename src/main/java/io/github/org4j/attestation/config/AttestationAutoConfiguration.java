@@ -26,6 +26,7 @@ import java.util.HexFormat;
 import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
@@ -65,10 +66,7 @@ public class AttestationAutoConfiguration {
     AttestationProperties.Android android = android(properties);
     return new AndroidKeyAttestation(
         anchors(android.roots()),
-        android.signers().stream()
-            .map(fingerprint -> HexFormat.of().parseHex(fingerprint.replace(":", "")))
-            .map(HexFormat.of()::formatHex)
-            .collect(Collectors.toUnmodifiableSet()),
+        signers(android).map(HexFormat.of()::formatHex).collect(Collectors.toUnmodifiableSet()),
         google::findRevokedSerials,
         android,
         properties.maxAge());
@@ -110,8 +108,7 @@ public class AttestationAutoConfiguration {
     AttestationProperties.Android android = android(properties);
     return new PlayIntegrityAppAttestation(
         google,
-        android.signers().stream()
-            .map(fingerprint -> HexFormat.of().parseHex(fingerprint.replace(":", "")))
+        signers(android)
             .map(Base64.getUrlEncoder().withoutPadding()::encodeToString)
             .collect(Collectors.toUnmodifiableSet()),
         android,
@@ -132,6 +129,11 @@ public class AttestationAutoConfiguration {
 
   private static AttestationProperties.Android android(AttestationProperties properties) {
     return Objects.requireNonNull(properties.android());
+  }
+
+  private static Stream<byte[]> signers(AttestationProperties.Android android) {
+    return android.signers().stream()
+        .map(fingerprint -> HexFormat.of().parseHex(fingerprint.replace(":", "")));
   }
 
   private static ServiceAccountCredentials credentials(String json) {
