@@ -1,17 +1,27 @@
 package io.github.org4j.attestation.config;
 
+import com.google.auth.oauth2.ServiceAccountCredentials;
 import com.webauthn4j.anchor.TrustAnchorRepository;
 import com.webauthn4j.appattest.DeviceCheckManager;
 import com.webauthn4j.data.attestation.authenticator.AAGUID;
 import com.webauthn4j.verifier.attestation.trustworthiness.certpath.DefaultCertPathTrustworthinessVerifier;
 import io.github.org4j.attestation.client.GoogleAttestationClient;
+import io.github.org4j.attestation.client.GooglePlayIntegrityClient;
 import io.github.org4j.attestation.constant.AttestationConstants;
 import io.github.org4j.attestation.property.AttestationProperties;
+import io.github.org4j.attestation.service.AppAttestation;
+import io.github.org4j.attestation.service.AppAttestations;
 import io.github.org4j.attestation.service.KeyAttestation;
 import io.github.org4j.attestation.service.KeyAttestations;
 import io.github.org4j.attestation.service.impl.AndroidKeyAttestation;
 import io.github.org4j.attestation.service.impl.AppleAppAttestation;
+import io.github.org4j.attestation.service.impl.PlayIntegrityAppAttestation;
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.security.cert.TrustAnchor;
+import java.util.Base64;
 import java.util.HexFormat;
 import java.util.Objects;
 import java.util.Set;
@@ -26,9 +36,10 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.web.client.RestClient;
 
 /**
- * {@link AndroidKeyAttestation} once {@code org4j.attestation.android.package-name} is set, and
- * {@link AppleAppAttestation} once {@code org4j.attestation.apple.app-id} is, and {@link
- * KeyAttestations} to find the one for a platform.
+ * {@link AndroidKeyAttestation} once {@code org4j.attestation.android.package-name} is set, {@link
+ * PlayIntegrityAppAttestation} once {@code org4j.attestation.android.play-integrity.credentials}
+ * is, and {@link AppleAppAttestation} once {@code org4j.attestation.apple.app-id} is; {@link
+ * KeyAttestations} and {@link AppAttestations} find the one for a platform.
  */
 @AutoConfiguration
 @EnableConfigurationProperties(AttestationProperties.class)
@@ -79,12 +90,59 @@ public class AttestationAutoConfiguration {
 
   @Bean
   @ConditionalOnMissingBean
+  @ConditionalOnProperty(prefix = AttestationConstants.PLAY_INTEGRITY_PREFIX, name = "credentials")
+  GooglePlayIntegrityClient googlePlayIntegrityClient(
+      AttestationProperties properties, ObjectProvider<RestClient.Builder> builders) {
+    AttestationProperties.Android android = android(properties);
+    AttestationProperties.PlayIntegrity playIntegrity =
+        Objects.requireNonNull(android.playIntegrity());
+    return new GooglePlayIntegrityClient(
+        builders.getIfAvailable(RestClient::builder).baseUrl(playIntegrity.url()).build(),
+        credentials(playIntegrity.credentials()),
+        android.packageName());
+  }
+
+  @Bean
+  @ConditionalOnMissingBean
+  @ConditionalOnProperty(prefix = AttestationConstants.PLAY_INTEGRITY_PREFIX, name = "credentials")
+  PlayIntegrityAppAttestation playIntegrityAppAttestation(
+      AttestationProperties properties, GooglePlayIntegrityClient google) {
+    AttestationProperties.Android android = android(properties);
+    return new PlayIntegrityAppAttestation(
+        google,
+        android.signers().stream()
+            .map(fingerprint -> HexFormat.of().parseHex(fingerprint.replace(":", "")))
+            .map(Base64.getUrlEncoder().withoutPadding()::encodeToString)
+            .collect(Collectors.toUnmodifiableSet()),
+        android,
+        properties.maxAge());
+  }
+
+  @Bean
+  @ConditionalOnMissingBean
+  AppAttestations appAttestations(ObjectProvider<AppAttestation> verifiers) {
+    return new AppAttestations(verifiers.orderedStream().toList());
+  }
+
+  @Bean
+  @ConditionalOnMissingBean
   KeyAttestations keyAttestations(ObjectProvider<KeyAttestation> verifiers) {
     return new KeyAttestations(verifiers.orderedStream().toList());
   }
 
   private static AttestationProperties.Android android(AttestationProperties properties) {
     return Objects.requireNonNull(properties.android());
+  }
+
+  private static ServiceAccountCredentials credentials(String json) {
+    try {
+      return (ServiceAccountCredentials)
+          ServiceAccountCredentials.fromStream(
+                  new ByteArrayInputStream(json.getBytes(StandardCharsets.UTF_8)))
+              .createScoped(AttestationConstants.PLAY_INTEGRITY_SCOPE);
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
   }
 
   private static DeviceCheckManager manager(Set<TrustAnchor> roots, boolean production) {

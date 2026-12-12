@@ -18,6 +18,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.KeyPair;
+import java.security.KeyPairGenerator;
 import java.security.KeyStore;
 import java.security.MessageDigest;
 import java.security.PrivateKey;
@@ -25,6 +26,7 @@ import java.security.PublicKey;
 import java.security.cert.CertificateFactory;
 import java.security.cert.X509Certificate;
 import java.security.interfaces.ECPublicKey;
+import java.security.spec.ECGenParameterSpec;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -207,6 +209,21 @@ public final class TestAttestations {
             + Base64.getEncoder().encodeToString(rootCertificate(claims.root()).getEncoded());
     return new Attested(
         pair, Base64.getEncoder().encodeToString(pair.getPublic().getEncoded()), chain);
+  }
+
+  /** A new App Attest object made for the request's text: the app's own token for one request. */
+  public static String apple(String request) throws Exception {
+    KeyPairGenerator generator = KeyPairGenerator.getInstance("EC");
+    generator.initialize(new ECGenParameterSpec("secp256r1"));
+    return apple(generator.generateKeyPair(), key -> requestHash(request)).attestation();
+  }
+
+  private static byte[] requestHash(String request) {
+    try {
+      return sha256(utf8(request));
+    } catch (Exception e) {
+      throw new IllegalStateException(e);
+    }
   }
 
   /** App Attest's object for {@link #APP_ID} on iOS 26, binding the device's key by a challenge. */

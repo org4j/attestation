@@ -8,11 +8,13 @@ import com.webauthn4j.appattest.data.attestation.statement.AppleAppAttestAttesta
 import com.webauthn4j.appattest.server.DCServerProperty;
 import com.webauthn4j.data.attestation.AttestationObject;
 import com.webauthn4j.data.attestation.authenticator.AttestedCredentialData;
+import com.webauthn4j.util.MessageDigestUtil;
 import com.webauthn4j.util.exception.WebAuthnException;
 import com.webauthn4j.verifier.exception.BadAaguidException;
 import io.github.org4j.attestation.constant.AttestationConstants;
 import io.github.org4j.attestation.enums.AttestationExceptionStatus;
 import io.github.org4j.attestation.enums.Platform;
+import io.github.org4j.attestation.service.AppAttestation;
 import io.github.org4j.attestation.service.KeyAttestation;
 import io.github.org4j.error.exception.GeneralException;
 import java.nio.charset.StandardCharsets;
@@ -28,7 +30,7 @@ import org.bouncycastle.asn1.ASN1Sequence;
 import org.bouncycastle.asn1.ASN1TaggedObject;
 import org.jspecify.annotations.Nullable;
 
-public class AppleAppAttestation implements KeyAttestation {
+public class AppleAppAttestation implements KeyAttestation, AppAttestation {
 
   private final DeviceCheckManager production;
   private final @Nullable DeviceCheckManager development;
@@ -57,6 +59,18 @@ public class AppleAppAttestation implements KeyAttestation {
   // App Attest binds the key through the client data hash, so the key itself isn't compared.
   @Override
   public void verify(PublicKey key, String attestation, byte[] clientDataHash) {
+    verify(attestation, clientDataHash);
+  }
+
+  // A fresh App Attest object proves the app as well: its key is made for this one request.
+  @Override
+  public void verify(String attestation, String request) {
+    verify(
+        attestation,
+        MessageDigestUtil.createSHA256().digest(request.getBytes(StandardCharsets.UTF_8)));
+  }
+
+  private void verify(String attestation, byte[] clientDataHash) {
     try {
       check(attestation, clientDataHash);
     } catch (WebAuthnException | IllegalArgumentException e) {

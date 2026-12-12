@@ -38,6 +38,7 @@ public record AttestationProperties(
    * @param minOsVersion the oldest Android major version accepted, such as 14; 0 accepts any
    * @param minPatchLevel the oldest security patch accepted, as yyyyMM; 0 accepts any
    * @param revocationUrl Google's list of revoked attestation certificates
+   * @param playIntegrity Play Integrity, which checks the app's own tokens once it is set
    */
   public record Android(
       @NotBlank String roots,
@@ -47,7 +48,19 @@ public record AttestationProperties(
       @DefaultValue("0") int minOsVersion,
       @DefaultValue("0") int minPatchLevel,
       @NotBlank @DefaultValue("https://android.googleapis.com/attestation/status")
-          String revocationUrl) {}
+          String revocationUrl,
+      @Nullable @Valid PlayIntegrity playIntegrity) {}
+
+  /**
+   * Where the app's Play Integrity tokens are decoded.
+   *
+   * @param credentials the key of a Google Cloud service account allowed to call the Play Integrity
+   *     API, as Google gives it: JSON
+   * @param url Play Integrity's API; Google's own address by default
+   */
+  public record PlayIntegrity(
+      @NotBlank String credentials,
+      @NotBlank @DefaultValue("https://playintegrity.googleapis.com") String url) {}
 
   /**
    * The app and the phones App Attest attestations are accepted from.

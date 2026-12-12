@@ -13,6 +13,7 @@ dependencies {
     implementation libs.spring.boot.autoconfigure
     implementation libs.starter.validation // the properties are checked at startup
     implementation libs.webauthn4j.appattest
+    implementation libs.google.auth // Play Integrity's decode call, as a service account
     implementation libs.bcprov
 
     testFixturesImplementation platform(libs.spring.boot.bom)
